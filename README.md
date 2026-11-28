@@ -3,6 +3,15 @@
 Translates pictures written in a custom symbol alphabet, using a picture of the
 26 symbols as the key.
 
+## Shoutout to MONOMOON 🌙
+
+This tool was made for [MONOMOON](https://store.steampowered.com/app/3285880/),
+a game by Gentle Giant. Go play it!
+
+**Spoiler warning:** only use this translator once you can translate the symbols
+by hand yourself. This is an unofficial fan project, not affiliated with Gentle
+Giant.
+
 ## Website
 
 <https://dominicben.github.io/monomoon-translator/>
