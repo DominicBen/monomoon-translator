@@ -1,0 +1,12 @@
+.venv/
+__pycache__/
+.mypy_cache/
+.pytest_cache/
+
+# Generated output
+debug/
+demo/
+test_pictures/
+
+# Input pictures, kept on this machine only
+screenshots/
