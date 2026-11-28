@@ -1,11 +1,11 @@
-# monomoon-translater
+# monomoon-translator
 
 Translates pictures written in a custom symbol alphabet, using a picture of the
 26 symbols as the key.
 
 ## Website
 
-<https://dominicben.github.io/monomoon-translater/>
+<https://dominicben.github.io/monomoon-translator/>
 
 Drop, choose or paste a picture to translate it. The translator runs in your
 browser, so pictures are not uploaded anywhere. The first visit downloads Python
