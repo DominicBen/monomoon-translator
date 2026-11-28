@@ -1,5 +1,6 @@
 // Runs the Python translator off the main thread so the page stays responsive.
-const PYODIDE = "https://cdn.jsdelivr.net/pyodide/v314.0.8/full/";
+// Served from this site; build_site.py downloads and verifies it.
+const PYODIDE = new URL("pyodide/", import.meta.url).href;
 
 let bridge;
 let pyodide;

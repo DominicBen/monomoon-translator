@@ -5,6 +5,7 @@ __pycache__/
 
 # Generated output
 _site/
+.cache/
 debug/
 demo/
 test_pictures/

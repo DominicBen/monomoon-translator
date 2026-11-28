@@ -2,6 +2,9 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
+  <!-- Only this site's own files may load, and nothing may be sent elsewhere. -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; worker-src 'self'; connect-src 'self'; style-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+  <meta name="referrer" content="no-referrer">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Monomoon Translator</title>
   <meta name="description" content="Drop in a picture of symbol text and read it in English letters.">
@@ -16,18 +19,27 @@
       <p>Drop in a screenshot of symbol text and read it in plain letters.</p>
     </header>
 
+    <aside class="spoiler" aria-labelledby="spoiler-title">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 2 21h20L12 3zm0 7v5m0 3v.01"/></svg>
+      <h2 id="spoiler-title">Spoiler warning</h2>
+      <p>This tool reveals hidden text and the whole alphabet.
+        <strong>Only use it once you can translate the symbols by hand yourself.</strong>
+        Until then, close this page and enjoy working it out.</p>
+    </aside>
+
     <div id="status" class="status" role="status">
       <span id="status-label">Starting…</span>
       <div class="bar"><div id="status-fill"></div></div>
     </div>
 
     <label id="drop" class="drop" tabindex="0">
-      <input id="file" type="file" accept="image/png,image/*" hidden>
+      <input id="file" type="file" accept="image/png,image/jpeg,image/webp,image/bmp" hidden>
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4m0 0L7 9m5-5 5 5M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></svg>
       <strong>Drop a PNG here</strong>
       <span>or click to choose a file, or paste with <kbd>Ctrl</kbd> <kbd>V</kbd></span>
     </label>
-    <p class="privacy">Your pictures stay on your device. Nothing is uploaded.</p>
+    <p class="privacy"><strong>Runs entirely on your device.</strong>
+      The translator works inside your browser, so your pictures and files are never uploaded.</p>
 
     <p id="error" class="error" role="alert" hidden></p>
 
@@ -60,7 +72,7 @@
     </section>
 
     <details class="card alphabet">
-      <summary>Alphabet key</summary>
+      <summary>Alphabet key (spoiler)</summary>
       <ol id="alphabet"></ol>
     </details>
 

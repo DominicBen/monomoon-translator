@@ -6,7 +6,7 @@ from pathlib import Path
 import translate
 
 KEY_PATH: Path = Path(translate.__file__).with_name("characters.png")
-MAX_PIXELS: int = 8_000_000  # larger pictures would take too long in a browser
+MAX_PIXELS: int = 8_000_000  # larger pictures take too long; matches app.js
 
 _key: translate.Key | None = None
 

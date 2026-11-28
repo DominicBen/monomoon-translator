@@ -47,7 +47,17 @@ h2 { margin: 0; font-size: .8rem; text-transform: uppercase; letter-spacing: .12
 .drop strong { font-size: 1.15rem; }
 .drop span { color: var(--muted); font-size: .92rem; }
 kbd { padding: 0 .35rem; font: .8em ui-monospace, monospace; border: 1px solid var(--line); border-bottom-width: 2px; border-radius: .3rem; }
-.privacy { margin: .6rem 0 1.5rem; font-size: .8rem; text-align: center; }
+.privacy { margin: .75rem 0 1.5rem; font-size: .85rem; text-align: center; }
+.privacy strong { color: var(--text); }
+
+.spoiler {
+  margin-bottom: 1.5rem; padding: 1.5rem; text-align: center;
+  background: #2a1512; border: 2px solid var(--danger); border-radius: 1rem;
+}
+.spoiler svg { width: 2.8rem; fill: none; stroke: var(--danger); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.spoiler h2 { margin: .25rem 0 .5rem; font-size: clamp(1.6rem, 7vw, 2.4rem); line-height: 1.2; color: var(--danger); }
+.spoiler p { max-width: 32rem; margin: 0 auto; }
+.spoiler strong { display: block; margin: .4rem 0; font-size: 1.1rem; }
 
 .error { padding: .8rem 1rem; color: var(--danger); border: 1px solid #ff8d8555; border-radius: .7rem; }
 
