@@ -3,6 +3,23 @@
 Translates pictures written in a custom symbol alphabet, using a picture of the
 26 symbols as the key.
 
+## Website
+
+<https://dominicben.github.io/monomoon-translater/>
+
+Drop, choose or paste a picture to translate it. The translator runs in your
+browser, so pictures are not uploaded anywhere. The first visit downloads Python
+and OpenCV, which can take a little while.
+
+To try changes locally:
+
+```sh
+python3 build_site.py
+python3 -m http.server -d _site 8000
+```
+
+Each push to `main` runs the tests and then publishes the site.
+
 ## Setup
 
 ```sh

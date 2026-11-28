@@ -4,6 +4,7 @@ __pycache__/
 .pytest_cache/
 
 # Generated output
+_site/
 debug/
 demo/
 test_pictures/

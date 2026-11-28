@@ -370,7 +370,10 @@ def match_quality(shapes: Floats) -> float:
     return float((shapes.max(axis=1) - 0.7).sum())
 
 
-def translate(path: str | Path, key: Key, args: argparse.Namespace) -> str:
+def recognize(
+    path: str | Path, key: Key, args: argparse.Namespace
+) -> tuple[list[list[Box]], list[str]]:
+    """Find the lines of symbols in a picture and the letter for each symbol."""
     # Read the picture in each of the ways available and keep the best reading.
     masks: list[Mask] = [load_ink(path), *load_outlined_inks(path)]
     icon = find_icon(path)
@@ -381,7 +384,7 @@ def translate(path: str | Path, key: Key, args: argparse.Namespace) -> str:
         readings,
         key=lambda reading: match_quality(reading[2]) if reading[1] else -np.inf)
     if not boxes:
-        return ""
+        return [], []
 
     sizes: Floats = np.array([(b.w, b.h) for b in boxes], np.float32)
 
@@ -400,7 +403,13 @@ def translate(path: str | Path, key: Key, args: argparse.Namespace) -> str:
     ]
     if args.debug:
         save_debug(path, boxes, letters, args.debug)
+    return lines, letters
 
+
+def join_text(lines: list[list[Box]], letters: list[str], space: float) -> str:
+    """Put the letters together into lines of text, adding spaces between words."""
+    if not lines:
+        return ""
     # A gap much wider than usual between two symbols is a space between words.
     height: float = line_height(lines)
     remaining: Iterator[str] = iter(letters)
@@ -408,11 +417,16 @@ def translate(path: str | Path, key: Key, args: argparse.Namespace) -> str:
     for line in lines:
         row: str = next(remaining)
         for left, right in zip(line, line[1:]):
-            if right.x0 - left.x1 > args.space * height:
+            if right.x0 - left.x1 > space * height:
                 row += " "
             row += next(remaining)
         text.append(row)
     return "\n".join(text)
+
+
+def translate(path: str | Path, key: Key, args: argparse.Namespace) -> str:
+    lines, letters = recognize(path, key, args)
+    return join_text(lines, letters, args.space)
 
 
 def save_debug(
@@ -429,7 +443,7 @@ def save_debug(
     cv2.imwrite(str(out / f"{Path(path).stem}_debug.png"), img)
 
 
-def main() -> None:
+def build_parser() -> argparse.ArgumentParser:
     parser: argparse.ArgumentParser = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("key", help="picture with the 26 symbols for A-Z, in order")
@@ -446,7 +460,11 @@ def main() -> None:
                         help="similarity from 0 to 1 below which a symbol prints as ? (default: %(default)s)")
     parser.add_argument("--size-weight", type=float, default=0.25,
                         help="how much symbol size matters when matching (default: %(default)s)")
-    args: argparse.Namespace = parser.parse_args()
+    return parser
+
+
+def main() -> None:
+    args: argparse.Namespace = build_parser().parse_args()
 
     key: Key = load_key(args.key, args)
     results: list[str] = []

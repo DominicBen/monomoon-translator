@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Monomoon Translator</title>
+  <meta name="description" content="Drop in a picture of symbol text and read it in English letters.">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><path d='M21 3a13 13 0 1 0 8 20A11 11 0 0 1 21 3z' fill='%23f4f48f'/></svg>">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main>
+    <header>
+      <svg class="moon" viewBox="0 0 32 32" aria-hidden="true"><path d="M21 3a13 13 0 1 0 8 20A11 11 0 0 1 21 3z"/></svg>
+      <h1>Monomoon Translator</h1>
+      <p>Drop in a screenshot of symbol text and read it in plain letters.</p>
+    </header>
+
+    <div id="status" class="status" role="status">
+      <span id="status-label">Starting…</span>
+      <div class="bar"><div id="status-fill"></div></div>
+    </div>
+
+    <label id="drop" class="drop" tabindex="0">
+      <input id="file" type="file" accept="image/png,image/*" hidden>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4m0 0L7 9m5-5 5 5M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></svg>
+      <strong>Drop a PNG here</strong>
+      <span>or click to choose a file, or paste with <kbd>Ctrl</kbd> <kbd>V</kbd></span>
+    </label>
+    <p class="privacy">Your pictures stay on your device. Nothing is uploaded.</p>
+
+    <p id="error" class="error" role="alert" hidden></p>
+
+    <section id="result" class="result" hidden aria-live="polite">
+      <div class="card">
+        <div class="card-head">
+          <h2>Translation</h2>
+          <button id="copy" type="button">Copy</button>
+        </div>
+        <pre id="text"></pre>
+        <p id="note" class="note" hidden></p>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <h2>What was detected</h2>
+          <div class="toggles">
+            <label><input id="show-boxes" type="checkbox" checked> Letters</label>
+            <label><input id="brighten" type="checkbox"> Brighten</label>
+          </div>
+        </div>
+        <div class="viewer"><canvas id="preview"></canvas></div>
+        <label class="slider">
+          <span>Word spacing</span>
+          <input id="space" type="range" min="0.15" max="1.2" step="0.05" value="0.45">
+          <output id="space-value">0.45</output>
+        </label>
+        <p class="note">Move left for more spaces, right for fewer.</p>
+      </div>
+    </section>
+
+    <details class="card alphabet">
+      <summary>Alphabet key</summary>
+      <ol id="alphabet"></ol>
+    </details>
+
+    <footer>
+      <a href="https://github.com/DominicBen/monomoon-translater">Source on GitHub</a>
+    </footer>
+  </main>
+  <script src="app.js" type="module"></script>
+</body>
+</html>

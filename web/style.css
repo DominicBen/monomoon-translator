@@ -1,0 +1,89 @@
+:root {
+  --bg: #0b0a10;
+  --panel: #15131d;
+  --line: #2b2838;
+  --text: #ece9f5;
+  --muted: #9a94ad;
+  --moon: #f4f48f;
+  --danger: #ff8d85;
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  background:
+    radial-gradient(60rem 30rem at 50% -10rem, #2a2442 0%, transparent 70%),
+    var(--bg);
+  color: var(--text);
+  font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+
+main { width: min(46rem, 100% - 2rem); margin: 0 auto; padding: 3rem 0 2rem; }
+
+header { text-align: center; margin-bottom: 2rem; }
+.moon { width: 3.5rem; fill: var(--moon); filter: drop-shadow(0 0 1.2rem #f4f48f66); }
+h1 { margin: .5rem 0 .25rem; font-size: clamp(1.7rem, 6vw, 2.6rem); letter-spacing: -.02em; }
+header p, .privacy, .note, footer { color: var(--muted); }
+header p { margin: 0; }
+h2 { margin: 0; font-size: .8rem; text-transform: uppercase; letter-spacing: .12em; color: var(--muted); }
+
+.status { margin-bottom: 1rem; font-size: .9rem; color: var(--muted); text-align: center; }
+.bar { height: 3px; margin-top: .4rem; background: var(--line); border-radius: 3px; overflow: hidden; }
+.bar div { height: 100%; width: 0; background: var(--moon); transition: width .6s ease; }
+
+.drop {
+  display: flex; flex-direction: column; align-items: center; gap: .35rem;
+  padding: 2.5rem 1.5rem; text-align: center; cursor: pointer;
+  background: var(--panel); border: 2px dashed var(--line); border-radius: 1rem;
+  transition: border-color .2s, background .2s, transform .2s;
+}
+.drop:hover, .drop:focus-visible, .drop.over { border-color: var(--moon); outline: none; }
+.drop.over { background: #1f1d28; transform: scale(1.01); }
+.drop svg { width: 2.2rem; fill: none; stroke: var(--moon); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.drop strong { font-size: 1.15rem; }
+.drop span { color: var(--muted); font-size: .92rem; }
+kbd { padding: 0 .35rem; font: .8em ui-monospace, monospace; border: 1px solid var(--line); border-bottom-width: 2px; border-radius: .3rem; }
+.privacy { margin: .6rem 0 1.5rem; font-size: .8rem; text-align: center; }
+
+.error { padding: .8rem 1rem; color: var(--danger); border: 1px solid #ff8d8555; border-radius: .7rem; }
+
+.result { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; }
+.result.busy { opacity: .45; }
+.card { padding: 1.1rem 1.25rem; background: var(--panel); border: 1px solid var(--line); border-radius: 1rem; }
+.card-head { display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap; margin-bottom: .8rem; }
+
+pre {
+  margin: 0; white-space: pre-wrap; overflow-wrap: anywhere;
+  font: 600 clamp(1.15rem, 4.5vw, 1.6rem)/1.6 ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  letter-spacing: .08em; color: var(--moon);
+}
+
+button {
+  padding: .35rem .9rem; font: inherit; font-size: .85rem; cursor: pointer;
+  color: var(--text); background: transparent; border: 1px solid var(--line); border-radius: 99px;
+}
+button:hover, button:focus-visible { border-color: var(--moon); color: var(--moon); }
+
+.toggles { display: flex; gap: 1rem; font-size: .85rem; color: var(--muted); }
+input { accent-color: var(--moon); }
+.viewer { overflow: auto; background: #000; border-radius: .6rem; text-align: center; }
+canvas { display: block; margin: 0 auto; max-width: 100%; height: auto; }
+.slider { display: flex; align-items: center; gap: .75rem; margin-top: 1rem; font-size: .9rem; }
+.slider input { flex: 1; min-width: 0; }
+.slider output { width: 2.5rem; text-align: right; font-variant-numeric: tabular-nums; color: var(--muted); }
+.note { margin: .5rem 0 0; font-size: .82rem; }
+
+.alphabet { margin-top: 1rem; }
+summary { cursor: pointer; color: var(--muted); }
+.alphabet ol { display: grid; grid-template-columns: repeat(auto-fill, minmax(4.2rem, 1fr)); gap: .5rem; margin: 1rem 0 0; padding: 0; list-style: none; }
+.alphabet li { display: flex; flex-direction: column; align-items: center; gap: .3rem; padding: .5rem; border: 1px solid var(--line); border-radius: .6rem; font-weight: 700; }
+.alphabet canvas { width: 3rem; height: 3rem; border-radius: .35rem; image-rendering: pixelated; }
+
+footer { margin-top: 2rem; text-align: center; font-size: .85rem; }
+a { color: inherit; }
+
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
