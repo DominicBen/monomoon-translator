@@ -5,6 +5,8 @@ from collections.abc import Callable
 from pathlib import Path
 from string import ascii_uppercase
 
+import cv2
+import numpy as np
 import pytest
 from PIL import Image
 
@@ -81,3 +83,16 @@ def test_rearranged_symbols(
     message: Path = tmp_path / "message.png"
     render(text, message, scale, gap, space)
     assert run_cli(KEY, message) == text
+
+
+def test_dim_outlined_text(render: Render, run_cli: RunCli, tmp_path: Path) -> None:
+    """Text barely lighter than a dark background, told apart by its outline."""
+    message: Path = tmp_path / "message.png"
+    render("DIM TEXT", message, 0.5, 16, 50)
+    ink = translate.load_ink(message)
+    outline = cv2.dilate(ink, np.ones((9, 9), np.uint8))
+    page = np.full((*ink.shape, 3), (27, 24, 62), np.uint8)  # BGR
+    page[outline > 0] = (15, 16, 42)
+    page[ink > 0] = (30, 27, 66)
+    cv2.imwrite(str(message), page)
+    assert run_cli(KEY, message) == "DIM TEXT"

@@ -75,8 +75,8 @@ Run them after any change to the detection or matching.
 - Text must be horizontal and upright (rotation and perspective are not corrected).
 - Use plain paper or a plain background, without borders, grid lines or labels.
   The exception is text with a dark outline (yellowish text on a shaded banner,
-  or dimmed screenshots), which is detected automatically (at its original size,
-  not rescaled).
+  dimmed screenshots, or text barely lighter than a dark background), which is
+  detected automatically (at its original size, not rescaled).
 - Two symbols must differ in shape or size, not only in height on the line.
 - If symbols are made of separate side-by-side pieces, space the symbols clearly
   wider apart than the pieces.

@@ -103,10 +103,10 @@ def load_ink(path: str | Path) -> Mask:
 def load_outlined_inks(path: str | Path) -> list[Mask]:
     """Like load_ink, for game text that is close to its background.
 
-    Yellowish text and text at the brightest level of a dimmed screenshot are
-    picked out, keeping only blobs surrounded by a darker outline. A third mask
-    takes whatever is bluer than the usual background, which separates pale text
-    from a brown dotted pattern.
+    Yellowish text, text at the brightest level of a dimmed screenshot and text
+    barely lighter than a dark background are picked out, keeping only blobs
+    surrounded by a darker outline. A last mask takes whatever is bluer than the
+    usual background, which separates pale text from a brown dotted pattern.
     """
     img = read_color(path)
     _, green, red = cv2.split(img.astype(np.float32))
@@ -117,7 +117,9 @@ def load_outlined_inks(path: str | Path) -> list[Mask]:
     blue = img[:, :, 0]
     usual: int = int(np.bincount(blue.ravel()).argmax())
     bluer: Mask = np.where(blue > usual + 8, 255, 0).astype(np.uint8)
-    return [keep_outlined(yellow, gray), keep_outlined(brightest, gray), bluer]
+    background: int = int(np.bincount(gray.ravel()).argmax())
+    lighter: Mask = (gray > background).astype(np.uint8)
+    return [*(keep_outlined(mask, gray) for mask in (yellow, brightest, lighter)), bluer]
 
 
 def keep_outlined(candidates: Mask, gray: Mask) -> Mask:
