@@ -52,12 +52,26 @@ def fetch(name: str, expected: str, cache: Path) -> Path:
     return path
 
 
+def stamp_versions(site: Path) -> None:
+    """Make browsers fetch a changed stylesheet or script straight away.
+
+    Without this, a cached old file can be used with a new page.
+    """
+    page: Path = site / "index.html"
+    text: str = page.read_text(encoding="utf-8")
+    for name in ("style.css", "app.js"):
+        version: str = hashlib.sha256((site / name).read_bytes()).hexdigest()[:10]
+        text = text.replace(f'"{name}"', f'"{name}?v={version}"')
+    page.write_text(text, encoding="utf-8")
+
+
 def main() -> None:
     site: Path = ROOT / "_site"
     shutil.rmtree(site, ignore_errors=True)
     shutil.copytree(ROOT / "web", site, ignore=shutil.ignore_patterns("__pycache__"))
     for name in ("translate.py", "characters.png"):
         shutil.copy(ROOT / name, site / name)
+    stamp_versions(site)
     (site / "pyodide").mkdir()
     for name, fingerprint in PYODIDE_FILES.items():
         source: Path = fetch(name, fingerprint, ROOT / ".cache" / "pyodide")

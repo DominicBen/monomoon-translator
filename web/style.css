@@ -54,8 +54,7 @@ kbd { padding: 0 .35rem; font: .8em ui-monospace, monospace; border: 1px solid v
   margin-bottom: 1.5rem; padding: 1.5rem; text-align: center;
   background: #2a1512; border: 2px solid var(--danger); border-radius: 1rem;
 }
-.spoiler svg { width: 2.8rem; fill: none; stroke: var(--danger); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
-.spoiler h2 { margin: .25rem 0 .5rem; font-size: clamp(1.6rem, 7vw, 2.4rem); line-height: 1.2; color: var(--danger); }
+.spoiler h2 { margin: 0 0 .5rem; font-size: clamp(1.6rem, 7vw, 2.4rem); line-height: 1.2; color: var(--danger); }
 .spoiler p { max-width: 32rem; margin: 0 auto; }
 .spoiler strong { display: block; margin: .4rem 0; font-size: 1.1rem; }
 

@@ -2,6 +2,8 @@
 
 import hashlib
 import re
+import shutil
+from pathlib import Path
 
 import pytest
 
@@ -30,3 +32,12 @@ def test_no_code_is_loaded_from_other_sites(name: str) -> None:
     assert not external
     assert "jsdelivr" not in source
     assert "innerHTML" not in source
+
+
+def test_page_links_carry_a_version(tmp_path: Path) -> None:
+    for name in ("index.html", "style.css", "app.js"):
+        shutil.copy(ROOT / "web" / name, tmp_path / name)
+    build_site.stamp_versions(tmp_path)
+    page: str = (tmp_path / "index.html").read_text()
+    assert re.search(r'href="style\.css\?v=[0-9a-f]{10}"', page)
+    assert re.search(r'src="app\.js\?v=[0-9a-f]{10}"', page)
