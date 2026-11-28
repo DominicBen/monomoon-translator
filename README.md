@@ -32,14 +32,6 @@ file against the fingerprints in `build_site.py`.
 
 Each push to `main` runs the tests and then publishes the site.
 
-### Security
-
-- The site is static: there is no server, account or stored data.
-- All code is served from the site itself, and a Content Security Policy stops
-  the page loading from or sending to other sites.
-- Files over 10 MB or 8 megapixels are refused, and a translation is stopped
-  after 30 seconds.
-
 ## Setup
 
 ```sh
