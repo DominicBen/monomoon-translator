@@ -36,8 +36,6 @@ python3 -m venv .venv
 ```
 
 Run them after any change to the detection or matching.
-Tests of real message pictures need files in `screenshots/`, which is not part
-of the repository. They are skipped when those files are missing.
 
 ## Picture rules
 
