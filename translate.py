@@ -4,6 +4,9 @@
 The key picture holds 26 symbols in reading order (left to right, top to
 bottom), standing for A to Z. Every other picture is cut into symbols, and each
 symbol is replaced by the letter of the most similar symbol in the key.
+
+A picture is read in several ways, differing in which pixels are taken as ink,
+and the reading that matches the key best wins.
 """
 
 import argparse
@@ -11,6 +14,8 @@ import sys
 from collections.abc import Iterator, Sequence
 from dataclasses import dataclass
 from functools import cache
+from hashlib import sha1
+from itertools import chain
 from pathlib import Path
 from string import ascii_uppercase
 from typing import TypeAlias
@@ -23,6 +28,15 @@ ICON_COLOR: tuple[int, int, int] = (143, 244, 244)  # BGR of the game's moon ico
 CANVAS: int = 48  # size of the normalized symbol used for comparison
 PIECE_SCORE: float = 0.85  # similarity each piece of a split symbol must reach
 MAX_SPLIT_ASPECT: float = 4.0  # widest box (width / height) that may be split
+# Width-to-height changes that are tried, from about half to twice as wide.
+STRETCHES: tuple[float, ...] = tuple(float(np.exp(k / 10)) for k in range(-7, 8))
+STRETCH_COST: float = 0.03  # favors unstretched when the fit is about as good
+STRETCH_SAMPLE: int = 24  # number of symbols used to estimate the stretch
+GOOD_MATCH: float = 0.6  # similarity above which a symbol counts for a reading
+SIZE_PENALTY: float = 0.25  # how much odd symbol sizes count against a reading
+SPLIT_READINGS: int = 3  # most promising readings examined for touching symbols
+MAX_SYMBOLS: int = 5000  # a reading with more blobs than this is noise
+COLOR_GROUPS: tuple[int, ...] = (2, 3, 4)  # numbers of main colors to try
 
 # Array types
 Mask: TypeAlias = npt.NDArray[np.uint8]  # picture: 255 on ink, 0 on paper
@@ -239,13 +253,18 @@ def segment(ink: Mask, args: argparse.Namespace) -> tuple[Labels, list[list[Box]
     return labels, lines
 
 
-def normalize(labels: Labels, box: Box) -> Floats:
-    """Cut out one symbol and scale it onto a square canvas, keeping its shape."""
+def normalize(labels: Labels, box: Box, stretch: float = 1.0) -> Floats:
+    """Cut out one symbol and scale it onto a square canvas, keeping its shape.
+
+    A symbol from a picture that was stretched sideways is first narrowed by the
+    same factor.
+    """
     crop = np.isin(labels[box.y0:box.y1, box.x0:box.x1], box.ids).astype(np.float32)
     inner: int = CANVAS - 8
-    scale: float = inner / max(box.w, box.h)
-    w, h = max(1, round(box.w * scale)), max(1, round(box.h * scale))
-    interp: int = cv2.INTER_AREA if scale < 1 else cv2.INTER_LINEAR
+    width: float = box.w / stretch
+    scale: float = inner / max(width, box.h)
+    w, h = max(1, round(width * scale)), max(1, round(box.h * scale))
+    interp: int = cv2.INTER_AREA if h < box.h else cv2.INTER_LINEAR
     canvas: Floats = np.zeros((CANVAS, CANVAS), np.float32)
     x, y = (CANVAS - w) // 2, (CANVAS - h) // 2
     canvas[y:y + h, x:x + w] = cv2.resize(crop, (w, h), interpolation=interp)
@@ -294,9 +313,17 @@ def load_key(path: str | Path, args: argparse.Namespace) -> Key:
                join_gap)
 
 
-def similarity(labels: Labels, box: Box, key: Key) -> float:
+def compare(
+    labels: Labels, boxes: list[Box], key: Key, stretch: float = 1.0
+) -> Floats:
+    """Shape similarity of each symbol (row) to each key symbol (column)."""
+    shapes = np.stack([normalize(labels, b, stretch) for b in boxes])
+    return np.asarray(shapes @ key.shapes.T, np.float32)
+
+
+def similarity(labels: Labels, box: Box, key: Key, stretch: float = 1.0) -> float:
     """Shape similarity of one symbol to its best match in the key."""
-    return float((key.shapes @ normalize(labels, box)).max())
+    return float(compare(labels, [box], key, stretch).max())
 
 
 def crop_columns(labels: Labels, box: Box, x0: int, x1: int) -> Box | None:
@@ -309,14 +336,17 @@ def crop_columns(labels: Labels, box: Box, x0: int, x1: int) -> Box | None:
                x0 + int(cols[-1]) + 1, box.y0 + int(rows[-1]) + 1, box.ids)
 
 
-def split_touching(labels: Labels, box: Box, key: Key) -> list[Box]:
+def split_touching(
+    labels: Labels, box: Box, key: Key, stretch: float = 1.0
+) -> list[Box]:
     """Cut apart symbols that touch each other.
 
     A box is only cut if it matches nothing well and every piece matches a key
     symbol closely. Otherwise it is returned unchanged.
     """
     # Boxes much wider than a few symbols are background shapes, not text.
-    if box.w > MAX_SPLIT_ASPECT * box.h or similarity(labels, box, key) >= 0.7:
+    if (box.w > MAX_SPLIT_ASPECT * stretch * box.h
+            or similarity(labels, box, key, stretch) >= 0.7):
         return [box]
     step: int = max(1, box.w // 64)  # limits the work on large pictures
 
@@ -326,14 +356,14 @@ def split_touching(labels: Labels, box: Box, key: Key) -> list[Box]:
         rest = crop_columns(labels, box, start, box.x1)
         if rest is None:
             return -1.0, ()
-        best: tuple[float, tuple[Box, ...]] = (similarity(labels, rest, key), (rest,))
+        best: tuple[float, tuple[Box, ...]] = (similarity(labels, rest, key, stretch), (rest,))
         if best[0] >= PIECE_SCORE:
             return best
         for cut in range(start + 2, box.x1 - 1, step):
             left = crop_columns(labels, box, start, cut)
             if left is None:
                 continue
-            score = similarity(labels, left, key)
+            score = similarity(labels, left, key, stretch)
             if score < PIECE_SCORE or score <= best[0]:
                 continue
             tail_score, tail = solve(cut)
@@ -345,70 +375,160 @@ def split_touching(labels: Labels, box: Box, key: Key) -> list[Box]:
     return list(pieces) if score >= PIECE_SCORE else [box]
 
 
-def read_symbols(
-    ink: Mask, key: Key, args: argparse.Namespace
-) -> tuple[list[list[Box]], list[Box], Floats]:
-    """Cut a mask into symbols and compare the shape of each with the key."""
-    labels, lines = segment(ink, args)
-    if not lines:
-        return [], [], np.empty((0, len(key.shapes)), np.float32)
-    if key.join_gap:
-        max_gap: float = key.join_gap * 1.15 * line_height(lines)
-        lines = [merge_close(ln, max_gap) for ln in lines]
+def cluster_inks(img: npt.NDArray[np.uint8]) -> Iterator[Mask]:
+    """One mask for each of the picture's main colors, except the commonest.
 
-    lines = [[piece for b in ln for piece in split_touching(labels, b, key)]
-             for ln in lines]
-    boxes: list[Box] = [b for ln in lines for b in ln]
-    shapes: Floats = np.stack([normalize(labels, b) for b in boxes]) @ key.shapes.T
-    return lines, boxes, shapes
+    This does not depend on which colors a picture uses, so it copes with
+    recolored, inverted, rescaled and compressed pictures.
+    """
+    pixels = img.reshape(-1, 3)
+    sample = pixels[::max(1, len(pixels) // 20000)].astype(np.float32)
+    criteria = (cv2.TERM_CRITERIA_EPS + cv2.TERM_CRITERIA_MAX_ITER, 20, 0.5)
+    chunk: int = 1_000_000  # pixels handled at a time, to limit memory use
+    for k in COLOR_GROUPS:
+        if len(sample) < k:
+            return
+        cv2.setRNGSeed(0)  # the same picture always gives the same result
+        centers = cv2.kmeans(sample, k, np.empty(0), criteria, 2,
+                             cv2.KMEANS_PP_CENTERS)[2]
+        nearest = np.empty(len(pixels), np.uint8)
+        for start in range(0, len(pixels), chunk):
+            part = pixels[start:start + chunk].astype(np.float32)
+            distances = np.stack([((part - c) ** 2).sum(axis=1) for c in centers])
+            nearest[start:start + chunk] = distances.argmin(axis=0)
+        common: int = int(np.bincount(nearest, minlength=k).argmax())
+        for group in range(k):
+            if group != common:
+                mask = np.where(nearest == group, 255, 0).astype(np.uint8)
+                yield mask.reshape(img.shape[:2])
 
 
-def match_quality(shapes: Floats) -> float:
+def candidate_inks(path: str | Path) -> Iterator[Mask]:
+    """Every way of telling ink from paper, without repeats or the moon icon."""
+    icon = find_icon(path)
+    seen: set[bytes] = set()
+    for mask in chain([load_ink(path)], load_outlined_inks(path),
+                      cluster_inks(read_color(path))):
+        mask[icon] = 0
+        digest: bytes = sha1(mask.tobytes()).digest()
+        if digest not in seen:
+            seen.add(digest)
+            yield mask
+
+
+@dataclass
+class Reading:
+    """One way of cutting a picture into symbols."""
+
+    labels: Labels
+    lines: list[list[Box]]
+    stretch: float  # how much wider the symbols are than in the key
+    shapes: Floats  # similarity of each symbol to each key symbol
+
+    @property
+    def boxes(self) -> list[Box]:
+        return [b for line in self.lines for b in line]
+
+
+def match_quality(best: Floats) -> float:
     """Score a whole reading: good matches add to it, poor ones subtract.
 
     Counting every symbol favors a reading that finds all of the text over one
     that finds only a few symbols very well.
     """
-    return float((shapes.max(axis=1) - 0.7).sum())
+    return float((best - GOOD_MATCH).sum())
+
+
+def estimate_stretch(labels: Labels, boxes: list[Box], key: Key) -> float:
+    """Find the sideways stretch at which the symbols best match the key."""
+    sample: list[Box] = sorted(boxes, key=lambda b: -b.w * b.h)[:STRETCH_SAMPLE]
+
+    def fit(stretch: float) -> float:
+        best = compare(labels, sample, key, stretch).max(axis=1)
+        return float(best.mean()) - STRETCH_COST * abs(float(np.log(stretch)))
+
+    return max(STRETCHES, key=fit)
+
+
+def read_symbols(ink: Mask, key: Key, args: argparse.Namespace) -> Reading | None:
+    """Cut a mask into symbols and compare the shape of each with the key."""
+    labels, lines = segment(ink, args)
+    if lines and key.join_gap:
+        max_gap: float = key.join_gap * 1.15 * line_height(lines)
+        lines = [merge_close(ln, max_gap) for ln in lines]
+    boxes: list[Box] = [b for ln in lines for b in ln]
+    if not boxes or len(boxes) > MAX_SYMBOLS:
+        return None
+    stretch: float = estimate_stretch(labels, boxes, key)
+    return Reading(labels, lines, stretch, compare(labels, boxes, key, stretch))
+
+
+def split_reading(reading: Reading, key: Key) -> Reading:
+    """The same reading with touching symbols cut apart."""
+    labels, stretch = reading.labels, reading.stretch
+    lines = [[piece for b in line
+              for piece in split_touching(labels, b, key, stretch)]
+             for line in reading.lines]
+    boxes: list[Box] = [b for ln in lines for b in ln]
+    return Reading(labels, lines, stretch, compare(labels, boxes, key, stretch))
+
+
+def choose_letters(
+    reading: Reading, key: Key, size_weight: float
+) -> tuple[npt.NDArray[np.intp], Floats]:
+    """Pick a key symbol for each symbol, using both shape and size.
+
+    Also returns how far each symbol's size is from that of the one picked.
+    """
+    sizes: Floats = np.array(
+        [(b.w / reading.stretch, b.h) for b in reading.boxes], np.float32)
+    # The picture may be at a different scale than the key. Estimate that scale
+    # from a first guess by shape, then use size to separate look-alikes.
+    first: npt.NDArray[np.intp] = reading.shapes.argmax(axis=1)
+    scale: float = float(np.median(sizes.max(axis=1) / key.sizes[first].max(axis=1)))
+    ratios: Floats = (sizes[:, None, :] / (key.sizes[None] * scale)).astype(np.float32)
+    mismatch: Floats = np.minimum(np.abs(np.log(ratios)).mean(axis=2), 1.0).astype(np.float32)
+    best: npt.NDArray[np.intp] = (reading.shapes - size_weight * mismatch).argmax(axis=1)
+    return best, mismatch[np.arange(len(best)), best]
 
 
 def recognize(
     path: str | Path, key: Key, args: argparse.Namespace
-) -> tuple[list[list[Box]], list[str]]:
-    """Find the lines of symbols in a picture and the letter for each symbol."""
-    # Read the picture in each of the ways available and keep the best reading.
-    masks: list[Mask] = [load_ink(path), *load_outlined_inks(path)]
-    icon = find_icon(path)
-    for mask in masks:
-        mask[icon] = 0
-    readings = [read_symbols(ink, key, args) for ink in masks]
-    lines, boxes, shapes = max(
-        readings,
-        key=lambda reading: match_quality(reading[2]) if reading[1] else -np.inf)
-    if not boxes:
-        return [], []
+) -> tuple[list[list[Box]], list[str], float]:
+    """Find the lines of symbols in a picture and the letter for each symbol.
 
-    sizes: Floats = np.array([(b.w, b.h) for b in boxes], np.float32)
+    Also returns how much the picture is stretched sideways.
+    """
+    # Read the picture in each of the ways available and keep the most
+    # promising readings. Only those are checked for touching symbols.
+    readings: list[Reading] = []
+    for ink in candidate_inks(path):
+        reading = read_symbols(ink, key, args)
+        if reading:
+            readings.append(reading)
+            readings.sort(key=lambda r: -match_quality(r.shapes.max(axis=1)))
+            del readings[SPLIT_READINGS:]
+    if not readings:
+        return [], [], 1.0
 
-    # The picture may be at a different scale than the key. Estimate that scale
-    # from a first guess by shape, then use size to separate look-alikes.
-    first: npt.NDArray[np.intp] = shapes.argmax(axis=1)
-    scale: float = float(np.median(sizes.max(axis=1) / key.sizes[first].max(axis=1)))
-    ratios: Floats = (sizes[:, None, :] / (key.sizes[None] * scale)).astype(np.float32)
-    mismatch: Floats = np.abs(np.log(ratios)).mean(axis=2).astype(np.float32)
-    scores: Floats = shapes - args.size_weight * np.minimum(mismatch, 1.0)
+    def quality(reading: Reading) -> float:
+        _, mismatch = choose_letters(reading, key, args.size_weight)
+        return match_quality(reading.shapes.max(axis=1) - SIZE_PENALTY * mismatch)
 
-    best: npt.NDArray[np.intp] = scores.argmax(axis=1)
+    chosen: Reading = max((split_reading(r, key) for r in readings), key=quality)
+    best, _ = choose_letters(chosen, key, args.size_weight)
     letters: list[str] = [
-        ascii_uppercase[k] if shapes[i, k] >= args.min_score else "?"
+        ascii_uppercase[k] if chosen.shapes[i, k] >= args.min_score else "?"
         for i, k in enumerate(best)
     ]
     if args.debug:
-        save_debug(path, boxes, letters, args.debug)
-    return lines, letters
+        save_debug(path, chosen.boxes, letters, args.debug)
+    return chosen.lines, letters, chosen.stretch
 
 
-def join_text(lines: list[list[Box]], letters: list[str], space: float) -> str:
+def join_text(
+    lines: list[list[Box]], letters: list[str], space: float, stretch: float = 1.0
+) -> str:
     """Put the letters together into lines of text, adding spaces between words."""
     if not lines:
         return ""
@@ -419,7 +539,7 @@ def join_text(lines: list[list[Box]], letters: list[str], space: float) -> str:
     for line in lines:
         row: str = next(remaining)
         for left, right in zip(line, line[1:]):
-            if right.x0 - left.x1 > space * height:
+            if right.x0 - left.x1 > space * stretch * height:
                 row += " "
             row += next(remaining)
         text.append(row)
@@ -427,8 +547,8 @@ def join_text(lines: list[list[Box]], letters: list[str], space: float) -> str:
 
 
 def translate(path: str | Path, key: Key, args: argparse.Namespace) -> str:
-    lines, letters = recognize(path, key, args)
-    return join_text(lines, letters, args.space)
+    lines, letters, stretch = recognize(path, key, args)
+    return join_text(lines, letters, args.space, stretch)
 
 
 def save_debug(

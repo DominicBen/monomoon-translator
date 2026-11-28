@@ -35,12 +35,12 @@ def translate_picture(path: str, space: float) -> str:
         if image.shape[0] * image.shape[1] > MAX_PIXELS:
             return json.dumps({"error": "That picture is too large. "
                                         "Crop it to the text and try again."})
-        lines, letters = translate.recognize(path, _load_key(), args)
+        lines, letters, stretch = translate.recognize(path, _load_key(), args)
     except SystemExit:
         return json.dumps({"error": "That file could not be read as a picture."})
     boxes = [box for line in lines for box in line]
     return json.dumps({
-        "text": translate.join_text(lines, letters, space),
+        "text": translate.join_text(lines, letters, space, stretch),
         "symbols": [[b.x0, b.y0, b.w, b.h, letter]
                     for b, letter in zip(boxes, letters)],
     })

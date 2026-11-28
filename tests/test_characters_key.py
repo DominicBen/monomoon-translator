@@ -7,6 +7,7 @@ from string import ascii_uppercase
 
 import cv2
 import numpy as np
+import numpy.typing as npt
 import pytest
 from PIL import Image
 
@@ -26,6 +27,7 @@ MESSAGES: dict[str, str] = {
 
 
 Render = Callable[[str, Path, float, int, int], None]
+Picture = npt.NDArray[np.uint8]
 
 
 @pytest.fixture(scope="module")
@@ -96,3 +98,55 @@ def test_dim_outlined_text(render: Render, run_cli: RunCli, tmp_path: Path) -> N
     page[ink > 0] = (30, 27, 66)
     cv2.imwrite(str(message), page)
     assert run_cli(KEY, message) == "DIM TEXT"
+
+
+Distort = Callable[[Picture], Picture]
+
+
+def stretched(fx: float, fy: float) -> Distort:
+    return lambda img: np.asarray(
+        cv2.resize(img, None, fx=fx, fy=fy, interpolation=cv2.INTER_LINEAR), np.uint8)
+
+
+def recolored(ink: tuple[int, int, int], paper: tuple[int, int, int]) -> Distort:
+    """Replace the key's dark ink and olive paper with other BGR colors."""
+    def apply(img: Picture) -> Picture:
+        dark = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY) < 40
+        return np.where(dark[:, :, None], ink, paper).astype(np.uint8)
+    return apply
+
+
+def noisy(img: Picture) -> Picture:
+    grain = np.random.default_rng(1).normal(0, 5, img.shape)
+    return np.clip(img + grain, 0, 255).astype(np.uint8)
+
+
+def compressed(img: Picture) -> Picture:
+    data = cv2.imencode(".jpg", img, [cv2.IMWRITE_JPEG_QUALITY, 60])[1]
+    return np.asarray(cv2.imdecode(data, cv2.IMREAD_COLOR), np.uint8)
+
+
+DISTORTIONS: dict[str, Distort] = {
+    "wider": stretched(1.5, 1),
+    "narrower": stretched(0.7, 1),
+    "taller": stretched(1, 1.5),
+    "shorter": stretched(1, 0.7),
+    "twice-as-tall": stretched(1, 2),
+    "smoothly-enlarged": stretched(1.7, 1.7),
+    "white-on-blue": recolored((255, 255, 255), (150, 60, 20)),
+    "pink-on-green": recolored((180, 110, 255), (60, 120, 30)),
+    "similar-grays": recolored((120, 120, 120), (140, 140, 140)),
+    "noisy": noisy,
+    "jpeg": compressed,
+}
+
+
+@pytest.mark.parametrize("distort", DISTORTIONS.values(), ids=DISTORTIONS.keys())
+def test_distorted_message(
+    render: Render, run_cli: RunCli, tmp_path: Path, distort: Distort
+) -> None:
+    text: str = MESSAGES["pangram"]
+    message: Path = tmp_path / "message.png"
+    render(text, message, 1, 16, 50)
+    cv2.imwrite(str(message), distort(translate.read_color(message)))
+    assert run_cli(KEY, message) == text
